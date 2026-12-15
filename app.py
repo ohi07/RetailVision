@@ -8,7 +8,7 @@ from threading import Lock
 from fastapi import FastAPI, HTTPException, UploadFile
 from PIL import Image, ImageOps
 
-app = FastAPI(title="RetailVision", version="0.1.0")
+app = FastAPI(title="RetailVision", version="0.2.0")
 catalog = json.loads(Path(__file__).with_name("catalog.json").read_text("utf8"))
 for item in catalog.values():
     if type(item["paisa"]) is not int or item["paisa"] < 0:
@@ -64,3 +64,14 @@ def checkout(photo: UploadFile):
             from vision import Recognizer
             engine = Recognizer(weights, catalog)
         return receipt(engine(image))
+
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    from fastapi.responses import FileResponse
+    return FileResponse(Path(__file__).with_name("index.html"))
+
+
+@app.get("/catalog")
+def products():
+    return catalog

@@ -1,5 +1,17 @@
 # RetailVision
 
+**v0.2.0 · [AGPL-3.0-only](LICENSE)**
+
+After starting the server below, open [the checkout dashboard](http://127.0.0.1:8000/) and choose **Try sample basket**. Select black tea for the third item to change the subtotal from ৳40 to ৳125. Use **Add item** for missed products or **Exclude item** for duplicates.
+
+For real scans, configure inference below, choose a photo and press **Scan photo**. Match numbered boxes to basket rows. Amber indicates an original detection requiring review. Selecting another photo, starting another scan, running the sample or reloading clears edits. The browser uses GET /catalog for prices. Never trust browser totals for payment.
+
+## Open source
+
+Copyright 2026 Abdur Rahman Ohi. RetailVision is distributed under the GNU Affero General Public License version 3 only, without warranty. See [LICENSE](LICENSE). External datasets, weights and dependencies retain their respective licenses. If you run a modified version over a network, provide users access to its corresponding source and update the dashboard source link accordingly.
+
+Contributions are welcome. Fork the repository, use a topic branch, run the tests below and open a pull request describing the change. Include tests for new behavior. Keep private photos, credentials and model checkpoints out of commits.
+
 A local FastAPI prototype for estimating a shopping basket subtotal from one photo. YOLO finds packages, PyTorch ResNet-50 encodes each crop, and FAISS compares it with reference images. Prices come from catalog.json in integer Bangladeshi paisa (100 paisa = ৳1).
 
 ## Run the simulated checkout
@@ -27,6 +39,6 @@ Open [the demo](http://127.0.0.1:8000/demo). Two packets of chips at ৳20 each 
 
 Each box reports pixel coordinates [left, top, right, bottom], candidate SKU, detection score, cosine similarity and the gap to the best other SKU. Automatic inclusion requires detection ≥ 0.60, similarity ≥ 0.90 and gap ≥ 0.05. These trial thresholds need calibration. Similarity is not a probability.
 
-Review flagged candidates and check for missed or duplicate packages before using the estimate. No detections also triggers review. There is no payment processing or manual correction endpoint. Tests use simulated matches. Real-world accuracy is unmeasured.
+Review flagged candidates and check for missed or duplicate packages before using the estimate. No detections also triggers review. Manual corrections affect only the browser subtotal. There is no payment processing. Tests use simulated matches. Real-world accuracy is unmeasured.
 
 For a first evaluation, collect 10–20 SKUs including similar package sizes. Separate reference, validation and test photos by capture session. Tune thresholds on validation scenes and report detection recall, accepted-match precision, review rate and exact basket accuracy on held-out scenes.

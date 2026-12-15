@@ -34,3 +34,17 @@ class CheckoutTests(unittest.TestCase):
             data = self.client.post("/checkout", files={"photo": buf.getvalue()}).json()
             self.assertEqual(data["subtotal_paisa"], 8500)
             self.assertTrue(data["review_required"])
+
+    def test_dashboard(self):
+        page = self.client.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Try sample basket", page.text)
+        self.assertIn("AGPL-3.0", page.text)
+        self.assertEqual(self.client.get("/catalog").json(), app.catalog)
+
+    def test_missing_detector(self):
+        buf = io.BytesIO()
+        Image.new("RGB", (10, 10)).save(buf, "PNG")
+        with patch("app.engine", None), patch.dict("os.environ", {"RV_WEIGHTS": ""}):
+            response = self.client.post("/checkout", files={"photo": buf.getvalue()})
+            self.assertEqual(response.status_code, 503)

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RetailVision · Checkout</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1180px;padding:0 5%;background:#f4f6f5;color:#152e29;font:16px/1.5 system-ui}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid #d6e0dc}
+strong{font-size:21px;letter-spacing:-1px}
+strong span,a{color:#007560}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.05em;margin:34px 0 22px}
+h2{font-size:20px;margin:0 0 16px}
+main{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:start}
+section{background:white;border:1px solid #dde5e2;border-radius:20px;padding:24px;min-width:0}
+button,select,input{font:inherit;max-width:100%}
+button,select{padding:10px 15px;border:1px solid #cadbd6;border-radius:10px;background:white;color:inherit;cursor:pointer}
+button:hover{background:#edf6f4}
+.primary{background:#006752;color:white;border-color:transparent}
+.primary:hover{background:#014b40}
+button:disabled{opacity:.5;cursor:wait}
+#stage{display:grid;place-items:center;min-height:270px;background:#eff6f3;border:1px dashed #99b8ac;border-radius:14px;margin-bottom:18px;text-align:center}
+#stage svg{max-width:100%;max-height:420px}
+p,footer,small{color:#506962;font-size:14px}
+footer{padding:26px 0}
+article{padding:14px 0;border-top:1px solid #dde5e2}
+article small{display:block;margin:5px 0 10px}
+article select{width:100%}
+#sum{font-size:29px;font-weight:700}
+#total{margin-top:20px;padding:18px;border-radius:12px;background:#133f38;color:white}
+#message{font-weight:600}
+@media(max-width:800px){main{grid-template-columns:1fr}section{padding:17px}}
+</style>
+<header><strong>▣ Retail<span>Vision</span></strong><a href="/docs">API docs ↗</a></header>
+<div class="row"><h1>Basket checkout</h1><button id="demo">Try sample basket</button></div>
+<main>
+<section>
+<h2>Product photo</h2>
+<div id="stage"><div><b>Choose a basket photo</b><p>JPEG or PNG · Up to 8 MB and 16 MP</p></div></div>
+<div class="row"><input aria-label="Product photo" id="photo" type="file" accept="image/jpeg,image/png"><button class="primary" id="scan" disabled>Scan photo</button></div>
+<p id="message" role="status">Photo scans require a configured model. The sample uses simulated results.</p>
+</section>
+<section>
+<div class="row"><h2>Basket</h2><button id="add">+ Add item</button></div>
+<p id="hint">Scan a photo or add products manually.</p>
+<div id="items"></div>
+<div id="total" class="row" aria-live="polite"><span id="count">Subtotal · 0 items</span><span id="sum">৳0.00</span></div>
+<p>Check for missing or duplicate products. Changes stay in this tab until you start another basket.</p>
+</section>
+</main>
+<footer>RetailVision v0.2.0 · Local prototype <a href="https://github.com/ohi07/RetailVision">Source code · AGPL-3.0</a></footer>
+<script type="module">
+const el = id => document.getElementById(id)
+const money = n => '৳' + (n / 100).toFixed(2)
+let catalog, rows = [], url
+function busy(value) {
+  for (const id of ['demo','photo','scan','add']) el(id).disabled = value
+  el('scan').disabled = value || !url
+}
+function render() {
+  let total = 0, count = 0, pending = 0
+  el('items').replaceChildren()
+  rows.forEach((row,i) => {
+    const article = document.createElement('article')
+    const label = document.createElement('small')
+    const select = document.createElement('select')
+    select.setAttribute('aria-label','Product '+(i+1))
+    label.textContent = '#'+(i+1)+' · '+(row.sku ?
+      (catalog[row.sku]?.name || row.sku)+' · Similarity '+row.similarity.toFixed(2) : 'Manual entry')
+    select.add(new Option('Review required',''))
+    for (const [sku,p] of Object.entries(catalog))
+      select.add(new Option(p.name+' · '+money(p.paisa),sku))
+    select.add(new Option('Exclude item','-'))
+    select.value = row.choice
+    select.onchange = () => { row.choice = select.value; render() }
+    article.append(label,select)
+    el('items').append(article)
+    if (!row.choice) pending++
+    else if (row.choice !== '-') { total += catalog[row.choice].paisa; count++ }
+  })
+  el('hint').textContent = pending ? pending+' awaiting review · excluded from subtotal' :
+    rows.length ? 'Review your selections below.' : 'No items yet. Add products manually or scan a photo.'
+  el('count').textContent = 'Subtotal · '+count+(count===1?' item':' items')
+  el('sum').textContent = money(total)
+}
+function preview(boxes=[]) {
+  const svg = el('stage').querySelector('svg')
+  svg.querySelectorAll('rect,text').forEach(node=>node.remove())
+  const scale = svg.viewBox.baseVal.width / 30
+  boxes.forEach(({box:[x,y,r,b],status},i)=>{
+    const color = status==='accepted'?'#00715d':'#ac5000'
+    const draw = (name,attrs) => {
+      const node = document.createElementNS(svg.namespaceURI,name)
+      for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value)
+      svg.append(node)
+      return node
+    }
+    draw('rect',{x,y,width:r-x,height:b-y,fill:'none',stroke:color,'stroke-width':scale/6})
+    draw('rect',{x,y,width:scale*2,height:scale*1.4,fill:color})
+    draw('text',{x:x+scale*.25,y:y+scale,'font-size':scale,fill:'white'}).textContent=i+1
+  })
+}
+el('photo').onchange = async () => {
+  if(url) URL.revokeObjectURL(url)
+  url = null
+  rows = []
+  render()
+  busy(true)
+  el('stage').replaceChildren()
+  const file = el('photo').files[0]
+  try {
+    if(!file || file.size>8000000 || !['image/jpeg','image/png'].includes(file.type))
+      throw Error('Choose a JPEG or PNG up to 8 MB.')
+    url = URL.createObjectURL(file)
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const w=image.naturalWidth,h=image.naturalHeight
+    if(w*h>16000000) throw Error('Choose an image up to 16 MP.')
+    el('stage').innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'"><image width="100%" height="100%"/></svg>'
+    el('stage').querySelector('image').setAttribute('href',url)
+    el('message').textContent = 'Ready to scan. Scanning replaces this basket.'
+  } catch(e) {
+    if(url) URL.revokeObjectURL(url)
+    url=null
+    el('message').textContent=e.message
+  } finally {busy(false)}
+}
+async function run(demo) {
+  busy(true)
+  rows=[]
+  render()
+  const body = new FormData()
+  if(demo) {
+    if(url) URL.revokeObjectURL(url)
+    url=null
+    el('photo').value=''
+    el('stage').textContent='Simulated basket · 2 packets of chips and 1 tea'
+  } else {
+    preview()
+    body.append('photo',el('photo').files[0])
+  }
+  el('message').textContent='Processing basket…'
+  try {
+    const res=await fetch(demo?'/demo':'/checkout',demo?{}:{method:'POST',body})
+    if(!res.ok) throw Error((await res.json().catch(()=>({}))).detail || 'Scan failed. Check the model and reference folders.')
+    const data=await res.json()
+    rows=data.detections.map(d=>({...d,choice:d.status==='accepted'?d.sku:''}))
+    if(!demo) preview(rows)
+    render()
+    el('message').textContent=demo?'Simulation only. Review the tea match to include it.':
+      rows.length?'Boxes show original matches. Amber boxes need review.':'No products detected. Try another angle.'
+  } catch(e) {el('message').textContent=e.message}
+  finally {busy(false)}
+}
+el('demo').onclick=()=>run(true)
+el('scan').onclick=()=>run(false)
+el('add').onclick=()=>{rows.push({choice:''});render();el('items').lastChild.lastChild.focus()}
+busy(true)
+try {
+  catalog=await (await fetch('/catalog')).json()
+  busy(false)
+} catch {el('message').textContent='Catalog unavailable. Reload to retry.'}
+</script>
+</html>
